@@ -25,6 +25,37 @@ def _get_client() -> genai.Client:
     return genai.Client(api_key=api_key.strip())
 
 
+def answer_question(question: str, context: str | None = None) -> str:
+    """
+    Answer a user question using the assistant identity and optional document context.
+    If context is provided, answer based on that document/summary; otherwise answer
+    about the assistant (e.g. who are you, present yourself).
+    """
+    if not question or not question.strip():
+        raise ValueError("Question cannot be empty")
+    client = _get_client()
+    model_id = _model_id()
+    system_prompt = get_system_prompt()
+    if context and context.strip():
+        prompt = (
+            f"{system_prompt}\n\n"
+            "Using ONLY the following document/summary, answer the user's question. "
+            "If the answer is not in the document, say so.\n\n"
+            f"Document:\n{context[:150000]}\n\n"
+            f"Question: {question.strip()}"
+        )
+    else:
+        prompt = (
+            f"{system_prompt}\n\n"
+            f"User asked: {question.strip()}\n\n"
+            "Answer briefly. If they are asking who you are or to present yourself, use your identity above."
+        )
+    response = client.models.generate_content(model=model_id, contents=prompt)
+    if not response or not response.text:
+        raise ValueError("Empty response from model")
+    return response.text.strip()
+
+
 def summarize_text(text: str) -> str:
     """
     Summarize the given text using Gemini with EIT Assistant personality.

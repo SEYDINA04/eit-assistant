@@ -15,6 +15,10 @@ services:
         sync: false
       - key: GEMINI_MODEL_ID
         value: gemini-2.5-flash
+      - key: EIT_ASSISTANT_NAME
+        value: "Babacar"
+      - key: EIT_ASSISTANT_COHORT
+        value: "2026"
 
   - type: web
     name: eit-assistant-frontend

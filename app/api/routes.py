@@ -6,8 +6,8 @@ from fastapi.responses import JSONResponse
 
 from pypdf.errors import PyPdfError
 
-from app.core.models import SummaryResponse, UrlSummarizeRequest
-from app.services.summarize_service import summarize_text
+from app.core.models import AskRequest, AskResponse, SummaryResponse, UrlSummarizeRequest
+from app.services.summarize_service import answer_question, summarize_text
 from app.services.url_extractor import extract_article_text
 from app.services.pdf_extractor import extract_text_from_pdf
 from app.utils.logger import get_logger
@@ -144,4 +144,30 @@ async def summarize_pdf(request: Request, file: UploadFile):
         raise HTTPException(status_code=422, detail=str(e))
     except Exception:
         logger.exception("PDF summarization failed", extra={"trace_id": trace_id})
+        _raise_summarize_error(trace_id)
+
+
+@router.post("/ask", response_model=AskResponse)
+async def ask(request: Request, body: AskRequest):
+    """
+    Ask a question about a document/summary or ask the assistant to present itself.
+    Provide 'context' (document or summary text) to ask about content; omit it for
+    questions like 'Who are you?'.
+    """
+    trace_id = _trace_id(request)
+    question = (body.question or "").strip()
+    if not question:
+        raise HTTPException(status_code=422, detail="Question cannot be empty")
+    logger.info(
+        "Ask",
+        extra={"trace_id": trace_id, "has_context": bool(body.context and body.context.strip())},
+    )
+    try:
+        answer = answer_question(question=question, context=body.context)
+        return AskResponse(answer=answer, trace_id=trace_id)
+    except ValueError as e:
+        logger.warning("Ask validation error: %s", e, extra={"trace_id": trace_id})
+        raise HTTPException(status_code=422, detail=str(e))
+    except Exception:
+        logger.exception("Ask failed", extra={"trace_id": trace_id})
         _raise_summarize_error(trace_id)

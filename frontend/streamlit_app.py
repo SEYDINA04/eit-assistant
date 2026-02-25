@@ -1,6 +1,6 @@
 """
 EIT Assistant – Streamlit prototype frontend.
-Calls the FastAPI backend to summarize articles from URL or PDF.
+Summarize from URL/PDF, ask questions about the document, and ask who the assistant is.
 """
 
 import os
@@ -9,9 +9,6 @@ import httpx
 
 # Default API base URL (matches docker-compose port 9000 when using Docker)
 DEFAULT_API_BASE = os.environ.get("EIT_API_BASE", "http://localhost:9000")
-API_SUMMARIZE_URL = f"{DEFAULT_API_BASE}/api/summarize/url"
-API_SUMMARIZE_PDF = f"{DEFAULT_API_BASE}/api/summarize/pdf"
-API_HEALTH = f"{DEFAULT_API_BASE}/api/health"
 
 # Page config
 st.set_page_config(
@@ -21,9 +18,9 @@ st.set_page_config(
 )
 
 st.title("📄 EIT Assistant")
-st.caption("Summarize articles from a URL or upload a PDF.")
+st.caption("Summarize articles from a URL or PDF, then ask questions about the document.")
 
-# Sidebar: API base URL for prototype testing
+# Sidebar: API URL + Who is the assistant?
 with st.sidebar:
     st.header("Settings")
     api_base = st.text_input(
@@ -31,9 +28,11 @@ with st.sidebar:
         value=DEFAULT_API_BASE,
         help="Backend FastAPI base URL (e.g. http://localhost:9000 when API runs in Docker)",
     )
-    summarize_url_endpoint = f"{api_base.rstrip('/')}/api/summarize/url"
-    summarize_pdf_endpoint = f"{api_base.rstrip('/')}/api/summarize/pdf"
-    health_endpoint = f"{api_base.rstrip('/')}/api/health"
+    base = api_base.rstrip("/")
+    summarize_url_endpoint = f"{base}/api/summarize/url"
+    summarize_pdf_endpoint = f"{base}/api/summarize/pdf"
+    ask_endpoint = f"{base}/api/ask"
+    health_endpoint = f"{base}/api/health"
 
     if st.button("Check API health"):
         try:
@@ -44,6 +43,26 @@ with st.sidebar:
                 st.error(f"API returned {r.status_code}")
         except Exception as e:
             st.error(f"Cannot reach API: {e}")
+
+    st.divider()
+    st.subheader("Who is the assistant?")
+    if st.button("Present yourself"):
+        with st.spinner("…"):
+            try:
+                r = httpx.post(
+                    ask_endpoint,
+                    json={"question": "Who are you? Please present yourself briefly.", "context": None},
+                    timeout=30,
+                )
+                r.raise_for_status()
+                data = r.json()
+                st.info(data.get("answer", ""))
+            except Exception as e:
+                st.error(f"Request failed: {e}")
+
+# Keep last summary for document Q&A
+if "last_summary" not in st.session_state:
+    st.session_state["last_summary"] = None
 
 # Main: input mode
 mode = st.radio(
@@ -67,6 +86,7 @@ if mode == "Summarize from URL":
                     )
                     r.raise_for_status()
                     data = r.json()
+                    st.session_state["last_summary"] = data["summary"]
                     st.subheader("Summary")
                     st.write(data["summary"])
                     st.caption(f"Trace ID: `{data.get('trace_id', '')}`")
@@ -90,6 +110,7 @@ else:
                     )
                     r.raise_for_status()
                     data = r.json()
+                    st.session_state["last_summary"] = data["summary"]
                     st.subheader("Summary")
                     st.write(data["summary"])
                     st.caption(f"Trace ID: `{data.get('trace_id', '')}`")
@@ -97,3 +118,34 @@ else:
                     st.error(f"Error {e.response.status_code}: {e.response.text}")
                 except Exception as e:
                     st.error(f"Request failed: {e}")
+
+# Ask a question about the document (or general question if no document)
+st.divider()
+st.subheader("Ask a question")
+doc_context = st.session_state.get("last_summary")
+if doc_context:
+    st.caption("Ask about the summarized document above, or ask who the assistant is.")
+else:
+    st.caption("Summarize a URL or PDF first to ask about it, or ask who the assistant is (sidebar).")
+
+ask_input = st.text_input("Your question", placeholder="e.g. What are the main conclusions? Who are you?")
+if st.button("Get answer"):
+    if not ask_input or not ask_input.strip():
+        st.warning("Please enter a question.")
+    else:
+        with st.spinner("Thinking…"):
+            try:
+                r = httpx.post(
+                    ask_endpoint,
+                    json={"question": ask_input.strip(), "context": doc_context},
+                    timeout=60,
+                )
+                r.raise_for_status()
+                data = r.json()
+                st.write("**Answer:**")
+                st.write(data["answer"])
+                st.caption(f"Trace ID: `{data.get('trace_id', '')}`")
+            except httpx.HTTPStatusError as e:
+                st.error(f"Error {e.response.status_code}: {e.response.text}")
+            except Exception as e:
+                st.error(f"Request failed: {e}")
