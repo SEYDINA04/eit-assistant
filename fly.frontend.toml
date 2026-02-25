@@ -1,0 +1,29 @@
+# EIT Assistant Frontend (Streamlit) – Fly.io
+# Deploy after API: fly deploy -c fly.frontend.toml
+# Set API URL: fly secrets set EIT_API_BASE=https://eit-assistant-api.fly.dev -a eit-assistant-frontend
+
+app = "eit-assistant-frontend"
+
+[build]
+  dockerfile = "Dockerfile.streamlit"
+
+[env]
+  PYTHONUNBUFFERED = "1"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "30s"
+    method = "GET"
+    path = "/"
+    timeout = "10s"
+
+[vm]
+  size = "shared-cpu-1x"
+  memory = "512mb"

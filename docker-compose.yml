@@ -1,0 +1,29 @@
+# EIT Assistant – run API + frontend for local/cloud deployment
+# Usage: docker compose up --build
+# Set GEMINI_API_KEY (and optional GEMINI_MODEL_ID) in .env
+# API: http://localhost:9000   Frontend: http://localhost:8501
+
+services:
+  api:
+    build: .
+    ports:
+      - "9000:8080"
+    env_file:
+      - .env
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.streamlit
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env
+    environment:
+      - EIT_API_BASE=http://api:8080
+    depends_on:
+      - api
+    restart: unless-stopped

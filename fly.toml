@@ -1,0 +1,34 @@
+# EIT Assistant API – Fly.io
+# Deploy: fly deploy (or fly launch first)
+# Set secret: fly secrets set GEMINI_API_KEY=your_key
+
+app = "eit-assistant-api"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PYTHONUNBUFFERED = "1"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 20
+    hard_limit = 25
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/api/health"
+    timeout = "5s"
+
+[vm]
+  size = "shared-cpu-1x"
+  memory = "512mb"

@@ -1,0 +1,28 @@
+# EIT Assistant – Render (no card required)
+# Deploy: push to GitHub/GitLab, connect repo at render.com, use this Blueprint.
+# Then set EIT_API_BASE on the frontend to your API URL (e.g. https://eit-assistant-api.onrender.com).
+
+services:
+  - type: web
+    name: eit-assistant-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL_ID
+        value: gemini-2.5-flash
+
+  - type: web
+    name: eit-assistant-frontend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.streamlit
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: EIT_API_BASE
+        sync: false

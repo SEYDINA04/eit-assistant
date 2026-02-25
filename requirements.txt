@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+python-multipart
+pydantic
+python-dotenv
+google-genai
+newspaper3k
+lxml_html_clean
+pypdf
+pytest
+httpx
+streamlit
